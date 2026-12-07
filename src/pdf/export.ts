@@ -440,18 +440,24 @@ export function exportPresences(args: {
   samedis?: string[];
   /** Libellé de période (vue hebdomadaire, samedi précis…). */
   periode?: string;
+  /**
+   * Vrai pour n'imprimer QUE la période sous le titre (aucune mention de
+   * fraternité, de « Vue globale » ou de « hors animateurs »). Demande
+   * explicite de la CDLJ pour la fiche des présences.
+   */
+  periodeSeule?: boolean;
 }) {
   const { annee, mois, fraternite, lecteurs, presences, auteur } = args;
   const doc = nouveauDocument();
   const samedisIso = args.samedis ?? samedisDuMois(annee, mois).map(dateISO);
   const map = new Map(presences.map((p) => [`${p.lecteur_id}|${p.date_samedi}`, p]));
 
-  const y = entete(
-    doc,
-    'Fiche des présences',
-    `${args.periode ?? moisLabel(annee, mois)}${fraternite ? ` — ${fraternite}` : args.horsAnimateurs ? ' — Vue globale (hors animateurs)' : ' — Vue globale'}`,
-    auteur
-  );
+  const periode = args.periode ?? moisLabel(annee, mois);
+  const sousTitre = args.periodeSeule
+    ? periode
+    : `${periode}${fraternite ? ` — ${fraternite}` : args.horsAnimateurs ? ' — Vue globale (hors animateurs)' : ' — Vue globale'}`;
+
+  const y = entete(doc, 'Fiche des présences', sousTitre, auteur);
 
   /**
    * Vue hebdomadaire (un seul samedi) : les colonnes de totaux « Présents » et

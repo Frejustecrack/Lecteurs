@@ -293,8 +293,12 @@ export default function Presences() {
                   exportPresences({
                     annee,
                     mois,
-                    fraternite: fraternites.find((f) => f.id === fId)?.nom ?? null,
-                    horsAnimateurs: !fId && animateurId !== null,
+                    // Sous-titre volontairement réduit à la période : la CDLJ
+                    // ne veut aucune autre mention sous le titre (ni « Vue
+                    // globale », ni « hors animateurs », ni nom de fraternité),
+                    // quelle que soit la vue — hebdomadaire comme mensuelle.
+                    fraternite: null,
+                    periodeSeule: true,
                     lecteurs: filtered,
                     presences,
                     auteur: profile?.full_name ?? '—',

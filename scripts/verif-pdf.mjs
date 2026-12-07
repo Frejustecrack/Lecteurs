@@ -452,7 +452,75 @@ console.log('\n10. Totaux de présence : mensuel oui, hebdomadaire non');
   }
 }
 
-console.log('\n11. Ordre alphabétique imposé par les cinq exports de listes');
+console.log('\n11. Sous-titre de la fiche de présences : la période seule');
+{
+  const sousTitreDe = (doc) => {
+    // Le sous-titre est le texte posé juste sous le titre souligné, entre
+    // 235 et 255 mm (le tableau commence vers 237 mm).
+    const mm = 25.4 / 72;
+    const out = [];
+    for (const b of doc.internal.pages[1]) {
+      const s = String(b);
+      if (!s.includes('BT')) continue;
+      const td = /([\d.-]+) ([\d.-]+) Td/.exec(s);
+      const t = /\((.*)\) Tj/.exec(s);
+      if (td && t) out.push({ y: Number(td[2]) * mm, texte: t[1] });
+    }
+    // Repères réels : titre à 250 mm, sous-titre à 245 mm, en-têtes du
+    // tableau à 237 mm. On isole la ligne du milieu.
+    // jsPDF echappe les parentheses dans le flux PDF : on retablit le texte
+    // reellement imprime avant de comparer.
+    return out
+      .filter((l) => l.y > 243 && l.y < 247.5)
+      .map((l) => l.texte.replace(/\\+/g, ''))
+      .join(' ');
+  };
+
+  // --- Hebdomadaire : « Semaine du … » uniquement.
+  suffixeNom = '_soustitre_hebdo';
+  mod.exportPresences({
+    ...commun, samedis: ['2026-09-05'], periode: 'Semaine du 31/08 au 06/09/2026',
+    periodeSeule: true, fraternite: null, lecteurs, presences,
+  });
+  const stHebdo = sousTitreDe(produits.at(-1).doc);
+  suffixeNom = '';
+  if (/Semaine du 31\/08 au 06\/09\/2026/.test(stHebdo))
+    ok('hebdomadaire : la période « Semaine du … » est bien sous le titre');
+  else ko('hebdomadaire : période absente du sous-titre', stHebdo);
+  if (!/Vue globale|animateur|—/.test(stHebdo))
+    ok('hebdomadaire : aucune mention « Vue globale » / « hors animateurs »');
+  else ko('hebdomadaire : mention parasite sous le titre', stHebdo);
+
+  // --- Mensuel : la période seule aussi (demande CDLJ, toutes vues).
+  suffixeNom = '_soustitre_mois';
+  mod.exportPresences({
+    ...commun, periode: 'Septembre 2026', periodeSeule: true,
+    fraternite: 'Fraternité Saint Jean', horsAnimateurs: true, lecteurs, presences,
+  });
+  const stMois = sousTitreDe(produits.at(-1).doc);
+  suffixeNom = '';
+  if (stMois.trim() === 'Septembre 2026')
+    ok('mensuel : sous-titre réduit à « Septembre 2026 »');
+  else ko('mensuel : sous-titre non épuré', stMois);
+  if (!/Saint Jean|Vue globale|animateur/.test(stMois))
+    ok('mensuel : ni fraternité ni « hors animateurs » imprimés');
+  else ko('mensuel : identifications encore présentes', stMois);
+
+  // --- Sans l'option, le libellé enrichi reste disponible (autres usages).
+  suffixeNom = '_soustitre_brut';
+  mod.exportPresences({
+    ...commun, periode: 'Septembre 2026', fraternite: null, horsAnimateurs: true, lecteurs, presences,
+  });
+  const stBrut = sousTitreDe(produits.at(-1).doc);
+  suffixeNom = '';
+  // jsPDF échappe les parenthèses « \( » et « \) » dans le flux : on tolère
+  // l'antislash pour ne pas dépendre de cet encodage.
+  if (stBrut.includes('Vue globale (hors animateurs)'))
+    ok('par défaut : le sous-titre détaillé reste disponible si demandé');
+  else ko('sous-titre détaillé perdu', stBrut);
+}
+
+console.log('\n12. Ordre alphabétique imposé par les cinq exports de listes');
 {
   suffixeNom = '_tri';
   // Matricules volontairement en ordre inverse des noms : tester le nom réel.
