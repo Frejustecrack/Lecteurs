@@ -174,9 +174,13 @@ eq(
   '2026-09-19'
 );
 eq(
-  'libellé de semaine',
+  'libellé de semaine : date de début explicite, pas de numéro ISO',
   semaineLabel(new Date(2026, 8, 16)),
-  `Semaine ${numeroSemaine(new Date(2026, 8, 16))} — 14/09 au 20/09/2026`
+  'Semaine du 14/09 au 20/09/2026'
+);
+verif(
+  'libellé de semaine : aucun numéro de semaine dans le texte',
+  !/\d/.test(semaineLabel(new Date(2026, 8, 16)).replace(/[\d/]+/g, ''))
 );
 eq(
   'numéros de semaines consécutifs',

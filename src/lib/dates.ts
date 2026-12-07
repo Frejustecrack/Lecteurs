@@ -166,7 +166,10 @@ export function semaineLabel(d: Date): string {
   const dim = dimancheDeSemaine(d);
   const f = (x: Date) =>
     `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`;
-  return `Semaine ${numeroSemaine(d)} — ${f(l)} au ${f(dim)}/${dim.getFullYear()}`;
+  // « Semaine du 05/09 au 11/09/2026 » : la date de début est explicite,
+  // le numéro de semaine ISO n'apporte rien aux lecteurs et prêtait à
+  // confusion avec le numéro de mois.
+  return `Semaine du ${f(l)} au ${f(dim)}/${dim.getFullYear()}`;
 }
 
 /** Vrai si la semaine contient aujourd'hui. */
