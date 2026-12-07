@@ -251,11 +251,21 @@ function nouveauDocument(): jsPDF {
  * calculées pour remplir exactement la largeur utile d'une page portrait
  * (210 mm − 2 × 14 mm de marge = 182 mm), quel que soit le nombre de
  * samedis (1 en vue hebdomadaire, 4 ou 5 en vue mensuelle).
+ *
+ * `colonnesTotaux` vaut 2 en vue mensuelle (« Présents » et « Absents ») et
+ * 0 en vue hebdomadaire : sur un seul samedi, un compteur ne vaudrait que
+ * 0 ou 1 et n'apprend rien. Les deux colonnes disparaissent, et l'espace
+ * libéré revient au nom et au prénom.
  */
-function colonnesFicheMensuelle(doc: jsPDF, nbSamedis: number, largeurTotal: number) {
+function colonnesFicheMensuelle(
+  doc: jsPDF,
+  nbSamedis: number,
+  largeurTotal: number,
+  colonnesTotaux = 2
+) {
   const utile = doc.internal.pageSize.getWidth() - 2 * 14;
   const matricule = 17;
-  const totaux = 2 * largeurTotal;
+  const totaux = colonnesTotaux * largeurTotal;
   const samedi = nbSamedis >= 5 ? 12 : 13;
   const reste = utile - matricule - totaux - nbSamedis * samedi;
   const nom = Math.floor(reste * 0.55 * 10) / 10;
@@ -266,8 +276,9 @@ function colonnesFicheMensuelle(doc: jsPDF, nbSamedis: number, largeurTotal: num
     2: { cellWidth: prenom },
   };
   for (let i = 0; i < nbSamedis; i++) styles[3 + i] = { cellWidth: samedi, halign: 'center' };
-  styles[3 + nbSamedis] = { cellWidth: largeurTotal, halign: 'center' };
-  styles[4 + nbSamedis] = { cellWidth: largeurTotal, halign: 'center' };
+  for (let i = 0; i < colonnesTotaux; i++) {
+    styles[3 + nbSamedis + i] = { cellWidth: largeurTotal, halign: 'center' };
+  }
   return styles;
 }
 
@@ -442,8 +453,22 @@ export function exportPresences(args: {
     auteur
   );
 
+  /**
+   * Vue hebdomadaire (un seul samedi) : les colonnes de totaux « Présents » et
+   * « Absents » sont retirées. Sur une seule date, elles ne peuvent valoir que
+   * 0 ou 1 — aucune information utile, alors qu'elles ont tout leur sens sur
+   * un mois (3 à 5 samedis). Demande explicite de la CDLJ.
+   */
+  const vueHebdomadaire = samedisIso.length === 1;
+
   const head = [
-    ['Matricule', 'Nom', 'Prénom', ...samedisIso.map((s) => s.slice(5).split('-').reverse().join('/')), 'Présents', 'Absents'],
+    [
+      'Matricule',
+      'Nom',
+      'Prénom',
+      ...samedisIso.map((s) => s.slice(5).split('-').reverse().join('/')),
+      ...(vueHebdomadaire ? [] : ['Présents', 'Absents']),
+    ],
   ];
   const body = trierLecteurs(lecteurs).map((l) => {
     let pres = 0;
@@ -465,7 +490,14 @@ export function exportPresences(args: {
       // Samedi à venir : ni présent ni absent.
       return '—';
     });
-    return [l.matricule, l.nom.toUpperCase(), l.prenom, ...cells, String(pres), String(abs)];
+    return [
+      l.matricule,
+      l.nom.toUpperCase(),
+      l.prenom,
+      ...cells,
+      // Aucun total en vue hebdomadaire : la fiche montre le samedi, point.
+      ...(vueHebdomadaire ? [] : [String(pres), String(abs)]),
+    ];
   });
 
   table(doc, {
@@ -474,7 +506,7 @@ export function exportPresences(args: {
     body,
     styles: { fontSize: 7.5, cellPadding: 1.3 },
     headStyles: { fillColor: BLEU_CDLJ, fontSize: 7.5, halign: 'center' },
-    columnStyles: colonnesFicheMensuelle(doc, samedisIso.length, 15),
+    columnStyles: colonnesFicheMensuelle(doc, samedisIso.length, 15, vueHebdomadaire ? 0 : 2),
     didParseCell: (data) => {
       if (data.section !== 'body') return;
       const idx = data.column.index;

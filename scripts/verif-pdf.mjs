@@ -394,7 +394,65 @@ console.log('\n9. Mention d’export : date seule en pied de page, aucun nom');
   else ko('ordre des lignes de pied de page', `export ${yExport} / page ${yPage}`);
 }
 
-console.log('\n10. Ordre alphabétique imposé par les cinq exports de listes');
+console.log('\n10. Totaux de présence : mensuel oui, hebdomadaire non');
+{
+  const entetesDe = (tab) =>
+    Object.values(tab.head[0].cells).map((c) => String(c.text?.join?.(' ') ?? c.raw ?? ''));
+  const ligneDePlus = (tab) => tab.body.map((r) => Object.values(r.cells).map((c) => String(c.text?.join?.(' ') ?? c.raw ?? '')));
+
+  // --- Vue MENSUELLE : 4 samedis, les deux colonnes de totaux restent.
+  suffixeNom = '_totaux_mensuel';
+  mod.exportPresences({ ...commun, lecteurs, presences });
+  const tabMois = produits.at(-1).doc.lastAutoTable;
+  const entMois = entetesDe(tabMois);
+  suffixeNom = '';
+  if (entMois.includes('Présents') && entMois.includes('Absents'))
+    ok('mensuel : colonnes « Présents » et « Absents » conservées');
+  else ko('mensuel : colonnes de totaux perdues', entMois.join(' | '));
+  const cMois = ligneDePlus(tabMois);
+  const idxPresMois = entMois.indexOf('Présents');
+  const idxAbsMois = entMois.indexOf('Absents');
+  if (cMois[0]?.[idxPresMois] === '4' && cMois[0]?.[idxAbsMois] === '0')
+    ok('mensuel : le total reflète bien les samedis comptés (4 présents, 0 absent)');
+  else ko('mensuel : totaux faux', JSON.stringify([cMois[0]?.[idxPresMois], cMois[0]?.[idxAbsMois]]));
+
+  // --- Vue HEBDOMADAIRE : 1 samedi, aucune colonne de totaux.
+  const unSamedi = ['2026-09-05'];
+  suffixeNom = '_totaux_hebdo';
+  mod.exportPresences({ ...commun, samedis: unSamedi, periode: 'Semaine du 31/08 au 06/09/2026', lecteurs, presences });
+  const tabSem = produits.at(-1).doc.lastAutoTable;
+  const entSem = entetesDe(tabSem);
+  const cSem = ligneDePlus(tabSem);
+  suffixeNom = '';
+  if (!entSem.includes('Présents') && !entSem.includes('Absents'))
+    ok('hebdomadaire : aucune colonne « Présents » / « Absents »');
+  else ko('hebdomadaire : colonnes de totaux encore présentes', entSem.join(' | '));
+  if (entSem.length === 4 && entSem[3] === '05/09')
+    ok(`hebdomadaire : tableau à 4 colonnes (Matricule, Nom, Prénom, 05/09) — ${entSem.length} attendues`);
+  else ko('hebdomadaire : nombre de colonnes inattendu', `${entSem.length} : ${entSem.join(' | ')}`);
+  if (cSem.every((r) => r.length === 4))
+    ok('hebdomadaire : chaque ligne porte la seule case du samedi, sans total');
+  else ko('hebdomadaire : lignes de longueur incohérente', JSON.stringify(cSem.map((r) => r.length)));
+  if (['Pres', 'Abs', '—', 'Néant'].includes(cSem[0]?.[3]))
+    ok(`hebdomadaire : la case du samedi vaut « ${cSem[0]?.[3]} » (statut, pas un compteur)`);
+  else ko('hebdomadaire : valeur de case inattendue', cSem[0]?.[3]);
+
+  // --- Aucune colonne ne dépasse la page dans les deux cas.
+  for (const [nom, tab, doc] of [
+    ['mensuel', tabMois, produits.find((p) => p.suffixe === '_totaux_mensuel')?.doc],
+    ['hebdomadaire', tabSem, produits.find((p) => p.suffixe === '_totaux_hebdo')?.doc],
+  ]) {
+    if (!doc) continue;
+    const largeur = tab.columns.reduce((t, c) => t + (c.width ?? 0), 0);
+    const largeurPage = doc.internal.pageSize.getWidth();
+    const marge = tab.settings.margin.left + tab.settings.margin.right;
+    if (largeur + marge <= largeurPage + 0.5)
+      ok(`${nom} : tableau ${largeur.toFixed(0)} mm + marges ≤ ${largeurPage.toFixed(0)} mm`);
+    else ko(`${nom} : tableau qui déborde`, `${largeur.toFixed(1)} + ${marge} > ${largeurPage}`);
+  }
+}
+
+console.log('\n11. Ordre alphabétique imposé par les cinq exports de listes');
 {
   suffixeNom = '_tri';
   // Matricules volontairement en ordre inverse des noms : tester le nom réel.
